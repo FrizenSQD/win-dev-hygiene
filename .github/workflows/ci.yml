@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test-windows:
+    name: Test (${{ matrix.shell }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shell:
+          - powershell
+          - pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show PowerShell version
+        shell: ${{ matrix.shell }}
+        run: |
+          $PSVersionTable.PSVersion
+
+      - name: Validate module manifest
+        shell: ${{ matrix.shell }}
+        run: |
+          $manifest = Test-ModuleManifest -Path .\WinDevHygiene\WinDevHygiene.psd1 -ErrorAction Stop
+          Write-Host ("Validated {0} v{1} by {2}" -f $manifest.Name, $manifest.Version, $manifest.Author)
+
+      - name: Run automated test suite
+        shell: ${{ matrix.shell }}
+        run: |
+          & .\tests\Run-Tests.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: CLI smoke check
+        shell: ${{ matrix.shell }}
+        run: |
+          & .\bin\win-dev-hygiene.ps1 --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\bin\win-dev-hygiene.ps1 --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
