@@ -1,0 +1,19 @@
+# Release packages and build outputs
+release-artifacts/
+reports/
+*.zip
+*.tmp
+*.log
+
+# Local test artifacts or generated reports
+dev-hygiene*.html
+hygiene-report*.html
+hygiene-report*.json
+hygiene-report*.csv
+
+# OS and editor metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
