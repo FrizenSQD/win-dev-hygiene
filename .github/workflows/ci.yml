@@ -21,25 +21,58 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Show PowerShell version
-        shell: ${{ matrix.shell }}
+      - name: Show PowerShell version (Windows PowerShell)
+        if: matrix.shell == 'powershell'
+        shell: powershell
         run: |
           $PSVersionTable.PSVersion
 
-      - name: Validate module manifest
-        shell: ${{ matrix.shell }}
+      - name: Show PowerShell version (PowerShell 7)
+        if: matrix.shell == 'pwsh'
+        shell: pwsh
+        run: |
+          $PSVersionTable.PSVersion
+
+      - name: Validate module manifest (Windows PowerShell)
+        if: matrix.shell == 'powershell'
+        shell: powershell
         run: |
           $manifest = Test-ModuleManifest -Path .\WinDevHygiene\WinDevHygiene.psd1 -ErrorAction Stop
           Write-Host ("Validated {0} v{1} by {2}" -f $manifest.Name, $manifest.Version, $manifest.Author)
 
-      - name: Run automated test suite
-        shell: ${{ matrix.shell }}
+      - name: Validate module manifest (PowerShell 7)
+        if: matrix.shell == 'pwsh'
+        shell: pwsh
+        run: |
+          $manifest = Test-ModuleManifest -Path .\WinDevHygiene\WinDevHygiene.psd1 -ErrorAction Stop
+          Write-Host ("Validated {0} v{1} by {2}" -f $manifest.Name, $manifest.Version, $manifest.Author)
+
+      - name: Run automated test suite (Windows PowerShell)
+        if: matrix.shell == 'powershell'
+        shell: powershell
         run: |
           & .\tests\Run-Tests.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: CLI smoke check
-        shell: ${{ matrix.shell }}
+      - name: Run automated test suite (PowerShell 7)
+        if: matrix.shell == 'pwsh'
+        shell: pwsh
+        run: |
+          & .\tests\Run-Tests.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: CLI smoke check (Windows PowerShell)
+        if: matrix.shell == 'powershell'
+        shell: powershell
+        run: |
+          & .\bin\win-dev-hygiene.ps1 --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\bin\win-dev-hygiene.ps1 --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: CLI smoke check (PowerShell 7)
+        if: matrix.shell == 'pwsh'
+        shell: pwsh
         run: |
           & .\bin\win-dev-hygiene.ps1 --version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

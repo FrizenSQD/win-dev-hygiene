@@ -890,8 +890,11 @@ function New-DevHygieneHtmlReport {
       <div class="cmd-modes">
         <button type="button" class="btn btn-active" id="mode-dryrun">Dry-Run Preview</button>
         <button type="button" class="btn" id="mode-apply">Apply (-Apply)</button>
+        <label class="btn" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="include-hidden-chk"/> Include hidden selected
+        </label>
       </div>
-      <button type="button" class="btn btn-primary" id="btn-copy-cmd">Copy Command</button>
+      <button type="button" class="btn btn-primary" id="btn-copy-cmd" disabled>Copy Command</button>
     </div>
     <pre class="cmd-box" id="cleanup-command">$safeInitialCmd</pre>
   </section>
@@ -921,14 +924,9 @@ function New-DevHygieneHtmlReport {
     sortKey: 'sizeBytes',
     sortDir: -1,
     cmdMode: 'dryrun',
+    includeHidden: false,
     selectedIds: {}
   };
-
-  items.forEach(function (it) {
-    if (it.scope !== 'GlobalCache') {
-      state.selectedIds[it.id] = true;
-    }
-  });
 
   var tbody = document.getElementById('artifacts-tbody');
   var searchInput = document.getElementById('search-input');
@@ -939,6 +937,7 @@ function New-DevHygieneHtmlReport {
   var selectedSummary = document.getElementById('selected-summary');
   var cmdBox = document.getElementById('cleanup-command');
   var selectAllChk = document.getElementById('select-all-chk');
+  var includeHiddenChk = document.getElementById('include-hidden-chk');
   var modeDryBtn = document.getElementById('mode-dryrun');
   var modeApplyBtn = document.getElementById('mode-apply');
   var copyBtn = document.getElementById('btn-copy-cmd');
@@ -986,12 +985,25 @@ function New-DevHygieneHtmlReport {
   }
 
   function updateCommand() {
+    var visible = getFiltered();
+    var visibleMap = {};
+    visible.forEach(function (it) { visibleMap[it.id] = true; });
+
+    var visibleSelCount = 0;
+    var hiddenSelCount = 0;
     var selectedProj = [];
     var selectedCaches = [];
     var totalSelBytes = 0;
 
     items.forEach(function (it) {
-      if (state.selectedIds[it.id]) {
+      if (!state.selectedIds[it.id]) return;
+      var isVis = !!visibleMap[it.id];
+      if (isVis) {
+        visibleSelCount++;
+      } else {
+        hiddenSelCount++;
+      }
+      if (isVis || state.includeHidden) {
         totalSelBytes += (Number(it.sizeBytes) || 0);
         if (it.scope === 'GlobalCache') {
           selectedCaches.push(it);
@@ -1001,8 +1013,18 @@ function New-DevHygieneHtmlReport {
       }
     });
 
-    var selCount = selectedProj.length + selectedCaches.length;
-    selectedSummary.textContent = selCount + ' selected (' + formatBytes(totalSelBytes) + ')';
+    var activeCount = selectedProj.length + selectedCaches.length;
+    var summaryText = visibleSelCount + ' visible selected';
+    if (hiddenSelCount > 0) {
+      summaryText += ', ' + hiddenSelCount + ' hidden selected' + (state.includeHidden ? ' (included)' : ' (excluded)');
+    }
+    summaryText += ' (' + formatBytes(totalSelBytes) + ')';
+    selectedSummary.textContent = summaryText;
+
+    var canCopy = visibleSelCount > 0 || (state.includeHidden && hiddenSelCount > 0);
+    copyBtn.disabled = !canCopy;
+    copyBtn.style.opacity = canCopy ? '' : '0.5';
+    copyBtn.style.cursor = canCopy ? '' : 'not-allowed';
 
     var lines = [];
     if (selectedProj.length > 0) {
@@ -1025,7 +1047,11 @@ function New-DevHygieneHtmlReport {
     }
 
     if (lines.length === 0) {
-      lines.push('# Select one or more artifacts in the table above to generate a PowerShell cleanup command.');
+      if (hiddenSelCount > 0) {
+        lines.push('# 0 visible artifacts selected (' + hiddenSelCount + ' hidden by active filters). Enable "Include hidden selected" or adjust filters.');
+      } else {
+        lines.push('# Select one or more artifacts in the table above to generate a PowerShell cleanup command.');
+      }
     }
 
     cmdBox.textContent = lines.join('\n');
@@ -1145,7 +1171,15 @@ function New-DevHygieneHtmlReport {
     updateCommand();
   });
 
+  if (includeHiddenChk) {
+    includeHiddenChk.addEventListener('change', function () {
+      state.includeHidden = !!includeHiddenChk.checked;
+      updateCommand();
+    });
+  }
+
   copyBtn.addEventListener('click', function () {
+    if (copyBtn.disabled) return;
     var text = cmdBox.textContent || '';
     function done() {
       var orig = copyBtn.textContent;

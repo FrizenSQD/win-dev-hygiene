@@ -921,6 +921,31 @@ Invoke-TestCase 'CLI: End-to-end tests for --version, --help, scan, caches, repo
     }
 }
 
+# ------------------------------------------------------------------------------
+# 25. HTML Report Selection Safety (Empty Default & Visible-Only Filter Scope)
+# ------------------------------------------------------------------------------
+Invoke-TestCase 'Report: HTML report starts with empty selection and excludes hidden filtered items by default' {
+    $sandbox = New-TestSandbox
+    try {
+        New-SizedFile -FilePath (Join-Path $sandbox 'app-a\package.json') -SizeBytes 64
+        New-SizedFile -FilePath (Join-Path $sandbox 'app-a\node_modules\a.js') -SizeBytes 4096
+
+        $scan = @(Invoke-DevDiskScan -Path $sandbox)
+        $htmlPath = Join-Path $sandbox 'reports\safety.html'
+        $null = Export-DevHygieneReport -InputObject $scan -OutputPath $htmlPath
+
+        $html = [System.IO.File]::ReadAllText($htmlPath, [System.Text.Encoding]::UTF8)
+        Assert-Contains $html 'id="include-hidden-chk"' 'Contains explicit Include hidden selected toggle'
+        Assert-Contains $html 'visible selected' 'Reports visible selected count separately'
+        Assert-Contains $html 'hidden selected' 'Reports hidden selected count separately'
+        Assert-Contains $html 'copyBtn.disabled = !canCopy' 'Disables copy button when no active items are selected'
+        Assert-True ($html.IndexOf('state.selectedIds[it.id] = true;' + "`n    }`n  });") -lt 0) 'Does not auto-select all project items on load'
+    }
+    finally {
+        Remove-TestSandbox -SandboxPath $sandbox
+    }
+}
+
 $script:SuiteStopwatch.Stop()
 
 Write-Host ''
